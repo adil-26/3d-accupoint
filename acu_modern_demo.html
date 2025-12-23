@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>ACU MASTER - 3D Acupoint Viewer</title>
+    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #ecf0f1;
+            margin: 0px;
+            overflow: hidden;
+        }
+
+        #info-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(26, 26, 46, 0.95);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            font-size: 14px;
+            max-width: 350px;
+            z-index: 100;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        #info-panel h2 {
+            margin-top: 0;
+            color: #3498db;
+            font-size: 24px;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        #info-panel h3 {
+            color: #a742f4;
+            font-size: 16px;
+            margin-top: 20px;
+            margin-bottom: 10px;
+            border-bottom: 2px solid rgba(52, 152, 219, 0.3);
+            padding-bottom: 5px;
+        }
+
+        .control-btn {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            cursor: pointer;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 5px;
+            transition: all 0.3s ease;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        }
+
+        .stats {
+            background: rgba(52, 152, 219, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            margin: 15px 0;
+            border-left: 4px solid #3498db;
+        }
+
+        .stats-number {
+            font-size: 36px;
+            font-weight: bold;
+            color: #3498db;
+        }
+
+        .meridian-legend {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            font-size: 12px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 4px;
+            margin-right: 8px;
+            box-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        }
+
+        ul {
+            padding-left: 20px;
+            line-height: 1.8;
+        }
+
+        li {
+            margin: 5px 0;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="info-panel">
+        <h2>🎯 ACU MASTER</h2>
+        <p><strong>3D Interactive Acupuncture Point System</strong></p>
+
+        <div class="stats">
+            <div>Total Acupoints</div>
+            <div class="stats-number" id="point-count">101</div>
+        </div>
+
+        <h3>🎮 Controls</h3>
+        <ul>
+            <li><strong>Left Click + Drag</strong>: Rotate view</li>
+            <li><strong>Right Click + Drag</strong>: Pan camera</li>
+            <li><strong>Scroll Wheel</strong>: Zoom in/out</li>
+            <li><strong>Click Sphere</strong>: Focus on point</li>
+        </ul>
+
+        <button class="control-btn" onclick="toggleLabels()">Toggle Labels</button>
+        <button class="control-btn" onclick="resetCamera()">Reset View</button>
+
+        <h3>📍 Meridians</h3>
+        <div class="meridian-legend">
+            <div class="legend-item">
+                <div class="legend-color" style="background: #a742f4;"></div>
+                <span>VC (23 pts)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #f4e842;"></div>
+                <span>P (11 pts)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #77f442;"></div>
+                <span>IG (20 pts)</span>
+            </div>
+            <div class="legend-item">
+                <div class="legend-color" style="background: #006aff;"></div>
+                <span>E (45 pts)</span>
+            </div>
+        </div>
+
+        <p style="font-size: 11px; margin-top: 20px; opacity: 0.7;">
+            VC=Conception Vessel | P=Lung | IG=Large Intestine | E=Stomach
+        </p>
+    </div>
+
+    <script src="three/build/three.js"></script>
+    <script src="three/loaders/OBJLoader.js"></script>
+    <script src="three/controls/OrbitControls.js"></script>
+    <script src="js/simpleLabels.js"></script>
+
+    <script>
+        var container;
+        var camera, scene, raycaster, renderer, controls;
+        var mouse = new THREE.Vector2(), INTERSECTED;
+        var allLabels = [];
+        var labelsVisible = true;
+
+        init();
+        animate();
+
+        function init() {
+            container = document.createElement('div');
+            document.body.appendChild(container);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 2000);
+            camera.position.set(0, 0, 250);
+
+            controls = new THREE.OrbitControls(camera);
+            controls.damping = 0.2;
+            controls.addEventListener('change', render);
+
+            scene = new THREE.Scene();
+
+            var ambient = new THREE.AmbientLight(0x404040);
+            scene.add(ambient);
+
+            var directionalLight = new THREE.DirectionalLight(0xffeedd);
+            directionalLight.position.set(0, 0, 1);
+            scene.add(directionalLight);
+
+            var directionalLight2 = new THREE.DirectionalLight(0xffeedd);
+            directionalLight2.position.set(0, 0, -1);
+            scene.add(directionalLight2);
+
+            var geometry = new THREE.SphereGeometry(0.3, 32, 32);
+
+            // Add sample points from each meridian
+            var samplePoints = [
+                // Conception Vessel (VC) - Purple
+                { name: 'vc2', x: 0.05, y: -6, z: 6.4, color: 0xa742f4 },
+                { name: 'vc8', x: 0.05, y: 12.7, z: 6.1, color: 0xa742f4 },
+                { name: 'vc12', x: 0.05, y: 23.4, z: 6.58, color: 0xa742f4 },
+                { name: 'vc17', x: 0.05, y: 36, z: 4.7, color: 0xa742f4 },
+                { name: 'vc24', x: 0.02, y: 60, z: 5, color: 0xa742f4 },
+
+                // Lung (P) - Yellow
+                { name: 'p1', x: -13.27, y: 46, z: -1.1, color: 0xf4e842 },
+                { name: 'p5', x: -24.17, y: 15.7, z: -4.6, color: 0xf4e842 },
+                { name: 'p9', x: -27.37, y: -5.5, z: -0.3, color: 0xf4e842 },
+                { name: 'p11', x: -30.57, y: -13.2, z: 6, color: 0xf4e842 },
+
+                // Large Intestine (IG) - Green
+                { name: 'ig1', x: 29.23, y: -20, z: 6.2, color: 0x77f442 },
+                { name: 'ig4', x: 29.53, y: -10.5, z: 0.4, color: 0x77f442 },
+                { name: 'ig11', x: 27.03, y: 17.6, z: -8.8, color: 0x77f442 },
+                { name: 'ig20', x: 1.93, y: 62.9, z: 4.3, color: 0x77f442 },
+
+                // Stomach (E) - Blue
+                { name: 'e1', x: -2.97, y: 66.7, z: 3, color: 0x006aff },
+                { name: 'e12', x: -6.67, y: 48.6, z: -2.2, color: 0x006aff },
+                { name: 'e25', x: -3.17, y: 7.38, z: 7, color: 0x006aff },
+                { name: 'e36', x: -12.47, y: -53.18, z: -0.1, color: 0x006aff },
+                { name: 'e45', x: -9.97, y: -93.18, z: 11.3, color: 0x006aff }
+            ];
+
+            samplePoints.forEach(function (pt) {
+                var object = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: pt.color }));
+                object.name = pt.name;
+                object.position.set(pt.x, pt.y, pt.z);
+                scene.add(object);
+
+                // Add simple text label
+                var label = createSimpleTextLabel(pt.name.toUpperCase(), 20);
+                label.position.set(pt.x + 1.5, pt.y + 1.5, pt.z);
+                scene.add(label);
+                allLabels.push(label);
+            });
+
+            // Load 3D model
+            var manager = new THREE.LoadingManager();
+            var texture = new THREE.Texture();
+
+            var loader = new THREE.ImageLoader(manager);
+            loader.load('three/textura/UV_Grid_Sm.jpg', function (image) {
+                texture.image = image;
+                texture.needsUpdate = true;
+            });
+
+            var objLoader = new THREE.OBJLoader(manager);
+            objLoader.load('three/modelo/corpo.obj', function (object) {
+                object.traverse(function (child) {
+                    if (child instanceof THREE.Mesh) {
+                        child.material.map = texture;
+                    }
+                });
+                object.position.y = -95;
+                scene.add(object);
+            });
+
+            raycaster = new THREE.Raycaster();
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            document.addEventListener('mousemove', onDocumentMouseMove, false);
+            document.addEventListener('mousedown', onDocumentMouseDown, false);
+            window.addEventListener('resize', onWindowResize, false);
+
+            // Update point count
+            document.getElementById('point-count').textContent = samplePoints.length + ' (Demo)';
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onDocumentMouseMove(event) {
+            event.preventDefault();
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        }
+
+        function onDocumentMouseDown(event) {
+            event.preventDefault();
+            raycaster.setFromCamera(mouse, camera);
+            var intersects = raycaster.intersectObjects(scene.children);
+
+            if (intersects.length > 0) {
+                if (INTERSECTED != intersects[0].object) {
+                    INTERSECTED = intersects[0].object;
+                    if (INTERSECTED.name) {
+                        console.log('Selected:', INTERSECTED.name.toUpperCase());
+                        console.log('Position:', INTERSECTED.position);
+                    }
+                }
+            }
+        }
+
+        function toggleLabels() {
+            labelsVisible = !labelsVisible;
+            allLabels.forEach(function (label) {
+                label.visible = labelsVisible;
+            });
+        }
+
+        function resetCamera() {
+            camera.position.set(0, 0, 250);
+            controls.target.set(0, 0, 0);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            render();
+        }
+
+        function render() {
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8">
+	<title>AcuPoint Positioner tool</title>
+	<style>
+		body {
+			margin: 0;
+			overflow: hidden;
+			background-color: #000;
+			color: white;
+			font-family: sans-serif;
+		}
+
+		#info {
+			position: absolute;
+			top: 10px;
+			left: 10px;
+			background: rgba(0, 0, 0, 0.7);
+			padding: 10px;
+			border-radius: 5px;
+			pointer-events: none;
+		}
+
+		#controls {
+			position: absolute;
+			top: 10px;
+			right: 10px;
+			background: rgba(0, 0, 0, 0.8);
+			padding: 15px;
+			border-radius: 5px;
+			width: 300px;
+		}
+
+		button {
+			background: #2563eb;
+			color: white;
+			border: none;
+			padding: 8px 15px;
+			border-radius: 4px;
+			cursor: pointer;
+			margin-top: 10px;
+			width: 100%;
+		}
+
+		button:hover {
+			background: #1d4ed8;
+		}
+
+		textarea {
+			width: 100%;
+			height: 100px;
+			background: #333;
+			color: #fff;
+			border: 1px solid #555;
+			margin-top: 10px;
+			font-family: monospace;
+			font-size: 11px;
+		}
+
+		.point-row {
+			display: flex;
+			justify-content: space-between;
+			margin-bottom: 5px;
+			font-size: 12px;
+			border-bottom: 1px solid #444;
+			padding-bottom: 2px;
+		}
+	</style>
+</head>
+
+<body>
+	<div id="info">
+		<h3>AcuPoint Positioner</h3>
+		<p>Click on the model to place a temporary point.</p>
+		<p>Current: <span id="current-coords">X: 0, Y: 0, Z: 0</span></p>
+	</div>
+
+	<div id="controls">
+		<h4>Point Manager</h4>
+		<div>
+			<label>Point Name (e.g., c9):</label>
+			<input type="text" id="pointName" value="new_point"
+				style="width: 100%; margin-bottom: 10px; background: #333; color: white; border: 1px solid #555; padding: 5px;">
+		</div>
+		<div>
+			<label>Color:</label>
+			<select id="pointColor"
+				style="width: 100%; background: #333; color: white; border: 1px solid #555; padding: 5px;">
+				<option value="0xef4444">Red (Heart)</option>
+				<option value="0x8b5cf6">Purple (Pericardium)</option>
+				<option value="0xf4e842">Yellow (Lung)</option>
+				<option value="0x006aff">Blue (Stomach)</option>
+				<option value="0x77f442">Green (Large Intestine)</option>
+			</select>
+		</div>
+		<button id="addPointBtn">Add Point at Marker</button>
+		<div id="pointList" style="margin-top: 15px; max-height: 150px; overflow-y: auto;">
+			<!-- Added points will appear here -->
+		</div>
+		<button id="generateCodeBtn">Generate Code</button>
+		<textarea id="outputCode" readonly placeholder="Code will appear here..."></textarea>
+	</div>
+
+	<!-- Three.js Dependencies -->
+	<script src="https://unpkg.com/three@0.87.1/build/three.min.js"></script>
+	<script src="https://unpkg.com/three@0.87.1/examples/js/loaders/OBJLoader.js"></script>
+	<script src="https://unpkg.com/three@0.87.1/examples/js/controls/OrbitControls.js"></script>
+
+	<script>
+		var container, camera, scene, renderer, raycaster, mouse, controls;
+		var markerMesh; // The temporary visual marker
+		var addedPoints = []; // Stores the points user has added
+
+		init();
+		animate();
+
+		function init() {
+			container = document.createElement('div');
+			document.body.appendChild(container);
+
+			camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 2000);
+			camera.position.z = 100;
+			camera.position.y = 20;
+
+			scene = new THREE.Scene();
+
+			var hemisphereLight = new THREE.HemisphereLight(0xffffff, 0x444444, 1.0);
+			hemisphereLight.position.set(0, 1, 0);
+			scene.add(hemisphereLight);
+
+			var ambient = new THREE.AmbientLight(0x444444);
+			scene.add(ambient);
+
+			var directionalLight = new THREE.DirectionalLight(0xffeedd);
+			directionalLight.position.set(0, 0, 1).normalize();
+			scene.add(directionalLight);
+
+			var directionalLight2 = new THREE.DirectionalLight(0xffeedd);
+			directionalLight2.position.set(0, 0, -1).normalize();
+			scene.add(directionalLight2);
+
+			// Load Model
+			var manager = new THREE.LoadingManager();
+			var texture = new THREE.Texture();
+			var loader = new THREE.ImageLoader(manager);
+			loader.load('three/textura/UV_Grid_Sm.jpg', function (image) {
+				texture.image = image;
+				texture.needsUpdate = true;
+			}, undefined, function (err) { console.error("Error loading texture:", err); });
+
+			var objLoader = new THREE.OBJLoader(manager);
+			var skinMat = new THREE.MeshPhongMaterial({
+				color: 0x15a335, // Green for high visibility
+				specular: 0x444444,
+				shininess: 30,
+				side: THREE.DoubleSide
+			});
+
+			objLoader.load('three/modelo/corpo.obj', function (object) {
+				object.traverse(function (child) {
+					if (child instanceof THREE.Mesh) {
+						child.material = skinMat;
+						// Important for raycasting
+						child.geometry.computeBoundingBox();
+						child.geometry.computeBoundingSphere();
+					}
+				});
+				object.position.y = -95;
+				scene.add(object);
+				// We'll raycast against this object
+				window.modelObject = object;
+			}, undefined, function (err) { console.error("Error loading model:", err); alert("Error loading model! Check console."); });
+
+			// Marker for click
+			var markerGeo = new THREE.SphereGeometry(0.5, 16, 16);
+			var markerMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.5 });
+			markerMesh = new THREE.Mesh(markerGeo, markerMat);
+			scene.add(markerMesh);
+			markerMesh.visible = false;
+
+			raycaster = new THREE.Raycaster();
+			mouse = new THREE.Vector2();
+
+			renderer = new THREE.WebGLRenderer();
+			renderer.setPixelRatio(window.devicePixelRatio);
+			renderer.setSize(window.innerWidth, window.innerHeight);
+			container.appendChild(renderer.domElement);
+
+			// Orbit Controls
+			controls = new THREE.OrbitControls(camera, renderer.domElement);
+			controls.target.set(0, 0, 0);
+			controls.update();
+
+			window.addEventListener('resize', onWindowResize, false);
+		}
+
+		function onWindowResize() {
+			camera.aspect = window.innerWidth / window.innerHeight;
+			camera.updateProjectionMatrix();
+			renderer.setSize(window.innerWidth, window.innerHeight);
+		}
+
+		function animate() {
+			requestAnimationFrame(animate);
+			renderer.render(scene, camera);
+		}
+
+		// Custom Drag Logic
+		var isDragging = false;
+		var dragPlane = new THREE.Plane();
+		var dragOffset = new THREE.Vector3();
+
+		document.addEventListener('mousedown', function (event) {
+			if (event.target.closest('#controls')) return;
+
+			event.preventDefault();
+			mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+			mouse.y = - (event.clientY / window.innerHeight) * 2 + 1;
+			raycaster.setFromCamera(mouse, camera);
+
+			// Check if we clicked on the marker
+			if (markerMesh.visible) {
+				var intersectsMarker = raycaster.intersectObject(markerMesh);
+				if (intersectsMarker.length > 0) {
+					isDragging = true;
+					controls.enabled = false; // Disable orbit controls while dragging
+
+					// Create a plane facing the camera to drag along
+					dragPlane.setFromNormalAndCoplanarPoint(camera.getWorldDirection(dragPlane.normal), markerMesh.position);
+					return;
+				}
+			}
+
+			// Normal click to place
+			if (window.modelObject) {
+				var intersects = raycaster.intersectObjects(window.modelObject.children, true);
+				if (intersects.length > 0) {
+					var point = intersects[0].point;
+					markerMesh.position.copy(point);
+					markerMesh.visible = true;
+					updateUI(point);
+				}
+			}
+		}, false);
+
+		document.addEventListener('mousemove', function (event) {
+			if (!isDragging) return;
+
+			mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+			mouse.y = - (event.clientY / window.innerHeight) * 2 + 1;
+			raycaster.setFromCamera(mouse, camera);
+
+			var target = new THREE.Vector3();
+			raycaster.ray.intersectPlane(dragPlane, target);
+
+			// Snap to model surface
+			if (window.modelObject) {
+				// Raycast from camera to the target position on the drag plane
+				// But we want it on the model surface. 
+				// Simple approach: Raycast again from camera through this new mouse position
+				var intersects = raycaster.intersectObjects(window.modelObject.children, true);
+				if (intersects.length > 0) {
+					markerMesh.position.copy(intersects[0].point);
+					updateUI(markerMesh.position);
+				}
+			}
+
+		}, false);
+
+		document.addEventListener('mouseup', function () {
+			isDragging = false;
+			controls.enabled = true;
+		}, false);
+
+		function updateUI(point) {
+			document.getElementById('current-coords').innerText =
+				`X: ${point.x.toFixed(2)}, Y: ${point.y.toFixed(2)}, Z: ${point.z.toFixed(2)}`;
+		}
+
+		// Logic for "Add Point"
+		document.getElementById('addPointBtn').addEventListener('click', function () {
+			if (!markerMesh.visible) {
+				alert("Please click on the model first to set a location.");
+				return;
+			}
+
+			var name = document.getElementById('pointName').value;
+			var color = document.getElementById('pointColor').value;
+			var pos = markerMesh.position.clone();
+
+			var newPoint = {
+				name: name,
+				color: color,
+				x: pos.x.toFixed(2),
+				y: pos.y.toFixed(2),
+				z: pos.z.toFixed(2)
+			};
+
+			addedPoints.push(newPoint);
+
+			// Add a permanent sphere to visualize
+			var sphereGeo = new THREE.SphereGeometry(0.3, 32, 32);
+			var sphereMat = new THREE.MeshLambertMaterial({ color: parseInt(color) });
+			var sphere = new THREE.Mesh(sphereGeo, sphereMat);
+			sphere.position.copy(pos);
+			scene.add(sphere);
+
+			// Update List UI
+			var list = document.getElementById('pointList');
+			var div = document.createElement('div');
+			div.className = 'point-row';
+			div.innerHTML = `<span>${name}</span><span>${newPoint.x}, ${newPoint.y}, ${newPoint.z}</span>`;
+			list.appendChild(div);
+
+			// Auto increment number if it ends in number
+			var match = name.match(/(\d+)$/);
+			if (match) {
+				var num = parseInt(match[1]) + 1;
+				var prefix = name.substring(0, match.index);
+				document.getElementById('pointName').value = prefix + num;
+			}
+		});
+
+		// Generate Code
+		document.getElementById('generateCodeBtn').addEventListener('click', function () {
+			var code = "";
+			addedPoints.forEach(p => {
+				code += `
+// ${p.name.toUpperCase()}
+var object = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: ${p.color} }));
+object.name = '${p.name}';
+object.position.x = ${p.x};
+object.position.y = ${p.y};
+object.position.z = ${p.z};
+scene.add(object);
+`;
+			});
+			document.getElementById('outputCode').value = code;
+		});
+
+	</script>
+</body>
+
+</html>

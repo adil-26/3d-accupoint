@@ -1,0 +1,2015 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>AcuMaster - 3D Acupuncture Point Finder</title>
+    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+    <meta name="description"
+        content="Interactive 3D Acupuncture Point Finder with detailed meridian information and point locations.">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #10b981;
+            --primary-light: #34d399;
+            --primary-dark: #059669;
+            --secondary: #6366f1;
+            --background: #0f172a;
+            --surface: #1e293b;
+            --surface-light: #334155;
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+            --border: #475569;
+            --accent-green: #10b981;
+            --accent-blue: #3b82f6;
+            --accent-purple: #8b5cf6;
+            --accent-orange: #f59e0b;
+            --accent-red: #ef4444;
+            --glass: rgba(30, 41, 59, 0.8);
+            --shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            --sidebar-width: 420px;
+            --transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html,
+        body {
+            height: 100%;
+            overflow: hidden;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: var(--background);
+            color: var(--text-primary);
+            font-size: 14px;
+            line-height: 1.6;
+        }
+
+        /* Sidebar */
+        #sidebar {
+            position: fixed;
+            left: 0;
+            top: 0;
+            width: var(--sidebar-width);
+            height: 100%;
+            background: var(--surface);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            z-index: 100;
+            transition: var(--transition);
+        }
+
+        #sidebar.collapsed {
+            transform: translateX(calc(-1 * var(--sidebar-width) + 60px));
+        }
+
+        /* Header */
+        .sidebar-header {
+            padding: 20px;
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--secondary) 100%);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .logo-icon {
+            width: 44px;
+            height: 44px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            backdrop-filter: blur(10px);
+        }
+
+        .logo-text h1 {
+            font-size: 22px;
+            font-weight: 700;
+            letter-spacing: -0.5px;
+        }
+
+        .logo-text span {
+            font-size: 11px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            opacity: 0.8;
+        }
+
+        /* Search */
+        .search-box {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .search-input {
+            width: 100%;
+            padding: 12px 16px 12px 44px;
+            background: var(--surface-light);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 14px;
+            transition: var(--transition);
+        }
+
+        .search-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2);
+        }
+
+        .search-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .search-wrapper {
+            position: relative;
+        }
+
+        .search-wrapper i {
+            position: absolute;
+            left: 16px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--text-muted);
+        }
+
+        /* Meridian Menu */
+        .menu-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+
+        .menu-container::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .menu-container::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .menu-container::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        .meridian-group {
+            margin-bottom: 8px;
+        }
+
+        .meridian-header {
+            display: flex;
+            align-items: center;
+            padding: 14px 16px;
+            background: var(--surface-light);
+            border-radius: 12px;
+            cursor: pointer;
+            transition: var(--transition);
+            gap: 12px;
+        }
+
+        .meridian-header:hover {
+            background: var(--border);
+        }
+
+        .meridian-header.active {
+            background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+        }
+
+        .meridian-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .meridian-info {
+            flex: 1;
+        }
+
+        .meridian-name {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .meridian-count {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .meridian-header.active .meridian-count {
+            color: rgba(255, 255, 255, 0.8);
+        }
+
+        .meridian-arrow {
+            transition: var(--transition);
+            color: var(--text-muted);
+        }
+
+        .meridian-header.active .meridian-arrow {
+            transform: rotate(180deg);
+            color: white;
+        }
+
+        /* Acupoints List */
+        .acupoints-list {
+            display: none;
+            padding: 8px 0 8px 20px;
+        }
+
+        .acupoints-list.open {
+            display: block;
+        }
+
+        .acupoint-item {
+            display: flex;
+            align-items: center;
+            padding: 10px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: var(--transition);
+            gap: 10px;
+            margin: 2px 0;
+        }
+
+        .acupoint-item:hover {
+            background: var(--surface-light);
+        }
+
+        .acupoint-item.selected {
+            background: rgba(16, 185, 129, 0.15);
+            border-left: 3px solid var(--primary);
+        }
+
+        .acupoint-code {
+            font-weight: 600;
+            color: var(--primary);
+            min-width: 45px;
+        }
+
+        .acupoint-name {
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        /* Detail Panel */
+        .detail-panel {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--surface);
+            z-index: 10;
+            flex-direction: column;
+        }
+
+        .detail-panel.open {
+            display: flex;
+        }
+
+        .detail-header {
+            display: flex;
+            align-items: center;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+            gap: 16px;
+        }
+
+        .back-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 10px;
+            background: var(--surface-light);
+            border: none;
+            color: var(--text-primary);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: var(--transition);
+        }
+
+        .back-btn:hover {
+            background: var(--border);
+        }
+
+        .detail-title h2 {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .detail-title span {
+            font-size: 13px;
+            color: var(--text-secondary);
+        }
+
+        .detail-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        .detail-image {
+            width: 100%;
+            height: 200px;
+            background: var(--surface-light);
+            border-radius: 12px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .detail-image img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .detail-section {
+            margin-bottom: 20px;
+        }
+
+        .detail-section h3 {
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--primary);
+            margin-bottom: 12px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .detail-section h3 i {
+            font-size: 14px;
+        }
+
+        .detail-card {
+            background: var(--surface-light);
+            border-radius: 12px;
+            padding: 16px;
+        }
+
+        .detail-card ul {
+            list-style: none;
+        }
+
+        .detail-card li {
+            padding: 8px 0;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-secondary);
+            font-size: 13px;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+        }
+
+        .detail-card li:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .detail-card li::before {
+            content: '•';
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        .warning-card {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            border-radius: 12px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+        }
+
+        .warning-card i {
+            color: var(--accent-red);
+            font-size: 18px;
+            margin-top: 2px;
+        }
+
+        .warning-card p {
+            color: var(--text-secondary);
+            font-size: 13px;
+        }
+
+        /* Toggle Button */
+        .toggle-btn {
+            position: absolute;
+            right: -20px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 40px;
+            height: 80px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-left: none;
+            border-radius: 0 12px 12px 0;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            transition: var(--transition);
+        }
+
+        .toggle-btn:hover {
+            color: var(--primary);
+        }
+
+        #sidebar.collapsed .toggle-btn {
+            right: -40px;
+        }
+
+        #sidebar.collapsed .toggle-btn i {
+            transform: rotate(180deg);
+        }
+
+        /* Viewer */
+        #viewer {
+            position: absolute;
+            left: var(--sidebar-width);
+            top: 0;
+            width: calc(100% - var(--sidebar-width));
+            height: 100%;
+            border: none;
+            transition: var(--transition);
+        }
+
+        #sidebar.collapsed~#viewer {
+            left: 60px;
+            width: calc(100% - 60px);
+        }
+
+        /* Quick Stats */
+        .quick-stats {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .stat-card {
+            background: var(--surface-light);
+            padding: 14px;
+            border-radius: 10px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--primary);
+        }
+
+        .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            :root {
+                --sidebar-width: 100%;
+            }
+
+            #sidebar {
+                width: 85%;
+                /* Reduced from 100% to let user see overlay effect */
+                box-shadow: 5px 0 15px rgba(0, 0, 0, 0.5);
+            }
+
+            #sidebar.collapsed {
+                transform: translateX(-100%);
+            }
+
+            #viewer {
+                left: 0;
+                width: 100%;
+            }
+
+            /* Fix Toggle Button on Mobile */
+            /* When Sidebar is OPEN: Button inside sidebar */
+            #sidebar:not(.collapsed) .toggle-btn {
+                right: 0;
+                width: 50px;
+                border-radius: 12px 0 0 12px;
+                border-left: 1px solid var(--border);
+                border-right: none;
+                background: var(--surface);
+                color: var(--accent-red);
+                /* Highlight close action */
+            }
+
+            /* When Sidebar is COLLAPSED: Button outside (sticking out) */
+            #sidebar.collapsed .toggle-btn {
+                right: -50px;
+                width: 50px;
+                border-radius: 0 20px 20px 0;
+                border: 1px solid var(--border);
+                border-left: none;
+                color: var(--primary);
+                /* Highlight open action */
+            }
+        }
+
+        /* Animations */
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .meridian-group {
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        .meridian-group:nth-child(1) {
+            animation-delay: 0.05s;
+        }
+
+        .meridian-group:nth-child(2) {
+            animation-delay: 0.1s;
+        }
+
+        .meridian-group:nth-child(3) {
+            animation-delay: 0.15s;
+        }
+
+        .meridian-group:nth-child(4) {
+            animation-delay: 0.2s;
+        }
+
+        .meridian-group:nth-child(5) {
+            animation-delay: 0.25s;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="sidebar">
+        <!-- Header -->
+        <div class="sidebar-header">
+            <div class="logo">
+                <div class="logo-icon">
+                    <i class="fas fa-hand-holding-medical"></i>
+                </div>
+                <div class="logo-text">
+                    <h1>AcuMaster</h1>
+                    <span>3D Point Finder</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Stats -->
+        <div class="quick-stats">
+            <div class="stat-card">
+                <div class="stat-value">5</div>
+                <div class="stat-label">Meridians</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value">117</div>
+                <div class="stat-label">Acupoints</div>
+            </div>
+        </div>
+
+        <!-- Search -->
+        <div class="search-box">
+            <div class="search-wrapper">
+                <i class="fas fa-search"></i>
+                <input type="text" class="search-input" placeholder="Search acupoints..." id="searchInput">
+            </div>
+        </div>
+
+        <!-- Menu -->
+        <div class="menu-container">
+            <!-- Lung Meridian -->
+            <div class="meridian-group">
+                <div class="meridian-header" onclick="toggleMeridian(this)" data-meridian="p" id="p">
+                    <div class="meridian-icon" style="background: rgba(234, 179, 8, 0.2); color: #eab308;">LU</div>
+                    <div class="meridian-info">
+                        <div class="meridian-name">Lung Meridian</div>
+                        <div class="meridian-count">11 points • LU-1 to LU-11</div>
+                    </div>
+                    <i class="fas fa-chevron-down meridian-arrow"></i>
+                </div>
+                <div class="acupoints-list" id="p-points">
+                    <div class="acupoint-item" onclick="showPointDetail('p1')" id="p1">
+                        <span class="acupoint-code">LU-1</span>
+                        <span class="acupoint-name">Zhongfu (Central Treasury)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p2')" id="p2">
+                        <span class="acupoint-code">LU-2</span>
+                        <span class="acupoint-name">Yunmen (Cloud Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p3')" id="p3">
+                        <span class="acupoint-code">LU-3</span>
+                        <span class="acupoint-name">Tianfu (Heavenly Palace)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p4')" id="p4">
+                        <span class="acupoint-code">LU-4</span>
+                        <span class="acupoint-name">Xiabai (Guarding White)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p5')" id="p5">
+                        <span class="acupoint-code">LU-5</span>
+                        <span class="acupoint-name">Chize (Cubit Marsh)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p6')" id="p6">
+                        <span class="acupoint-code">LU-6</span>
+                        <span class="acupoint-name">Kongzui (Maximum Opening)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p7')" id="p7">
+                        <span class="acupoint-code">LU-7</span>
+                        <span class="acupoint-name">Lieque (Broken Sequence)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p8')" id="p8">
+                        <span class="acupoint-code">LU-8</span>
+                        <span class="acupoint-name">Jingqu (Channel Ditch)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p9')" id="p9">
+                        <span class="acupoint-code">LU-9</span>
+                        <span class="acupoint-name">Taiyuan (Great Abyss)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p10')" id="p10">
+                        <span class="acupoint-code">LU-10</span>
+                        <span class="acupoint-name">Yuji (Fish Border)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('p11')" id="p11">
+                        <span class="acupoint-code">LU-11</span>
+                        <span class="acupoint-name">Shaoshang (Lesser Shang)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Conception Vessel (Ren Mai) -->
+            <div class="meridian-group">
+                <div class="meridian-header active" onclick="toggleMeridian(this)" data-meridian="vc" id="vc">
+                    <div class="meridian-icon" style="background: rgba(16, 185, 129, 0.2); color: #10b981;">CV</div>
+                    <div class="meridian-info">
+                        <div class="meridian-name">Conception Vessel (Ren Mai)</div>
+                        <div class="meridian-count">24 points • CV-2 to CV-24</div>
+                    </div>
+                    <i class="fas fa-chevron-down meridian-arrow"></i>
+                </div>
+                <div class="acupoints-list open" id="vc-points">
+                    <div class="acupoint-item" onclick="showPointDetail('vc2')" id="vc2">
+                        <span class="acupoint-code">CV-2</span>
+                        <span class="acupoint-name">Qugu (Curved Bone)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc3')" id="vc3">
+                        <span class="acupoint-code">CV-3</span>
+                        <span class="acupoint-name">Zhongji (Central Pole)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc4')" id="vc4">
+                        <span class="acupoint-code">CV-4</span>
+                        <span class="acupoint-name">Guanyuan (Origin Pass)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc5')" id="vc5">
+                        <span class="acupoint-code">CV-5</span>
+                        <span class="acupoint-name">Shimen (Stone Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc6')" id="vc6">
+                        <span class="acupoint-code">CV-6</span>
+                        <span class="acupoint-name">Qihai (Sea of Qi)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc7')" id="vc7">
+                        <span class="acupoint-code">CV-7</span>
+                        <span class="acupoint-name">Yinjiao (Yin Intersection)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc8')" id="vc8">
+                        <span class="acupoint-code">CV-8</span>
+                        <span class="acupoint-name">Shenque (Spirit Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc9')" id="vc9">
+                        <span class="acupoint-code">CV-9</span>
+                        <span class="acupoint-name">Shuifen (Water Division)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc10')" id="vc10">
+                        <span class="acupoint-code">CV-10</span>
+                        <span class="acupoint-name">Xiawan (Lower Stomach)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc11')" id="vc11">
+                        <span class="acupoint-code">CV-11</span>
+                        <span class="acupoint-name">Jianli (Building Interior)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc12')" id="vc12">
+                        <span class="acupoint-code">CV-12</span>
+                        <span class="acupoint-name">Zhongwan (Central Stomach)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc13')" id="vc13">
+                        <span class="acupoint-code">CV-13</span>
+                        <span class="acupoint-name">Shangwan (Upper Stomach)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc14')" id="vc14">
+                        <span class="acupoint-code">CV-14</span>
+                        <span class="acupoint-name">Juque (Great Palace)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc15')" id="vc15">
+                        <span class="acupoint-code">CV-15</span>
+                        <span class="acupoint-name">Jiuwei (Dove Tail)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc16')" id="vc16">
+                        <span class="acupoint-code">CV-16</span>
+                        <span class="acupoint-name">Zhongting (Central Courtyard)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc17')" id="vc17">
+                        <span class="acupoint-code">CV-17</span>
+                        <span class="acupoint-name">Danzhong (Chest Center)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc18')" id="vc18">
+                        <span class="acupoint-code">CV-18</span>
+                        <span class="acupoint-name">Yutang (Jade Hall)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc19')" id="vc19">
+                        <span class="acupoint-code">CV-19</span>
+                        <span class="acupoint-name">Zigong (Purple Palace)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc20')" id="vc20">
+                        <span class="acupoint-code">CV-20</span>
+                        <span class="acupoint-name">Huagai (Florid Canopy)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc21')" id="vc21">
+                        <span class="acupoint-code">CV-21</span>
+                        <span class="acupoint-name">Xuanji (Jade Pivot)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc22')" id="vc22">
+                        <span class="acupoint-code">CV-22</span>
+                        <span class="acupoint-name">Tiantu (Celestial Chimney)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc23')" id="vc23">
+                        <span class="acupoint-code">CV-23</span>
+                        <span class="acupoint-name">Lianquan (Ridge Spring)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('vc24')" id="vc24">
+                        <span class="acupoint-code">CV-24</span>
+                        <span class="acupoint-name">Chengjiang (Sauce Receptacle)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stomach Meridian -->
+            <div class="meridian-group">
+                <div class="meridian-header" onclick="toggleMeridian(this)" data-meridian="e" id="e">
+                    <div class="meridian-icon" style="background: rgba(251, 191, 36, 0.2); color: #fbbf24;">ST</div>
+                    <div class="meridian-info">
+                        <div class="meridian-name">Stomach Meridian</div>
+                        <div class="meridian-count">45 points • ST-1 to ST-45</div>
+                    </div>
+                    <i class="fas fa-chevron-down meridian-arrow"></i>
+                </div>
+                <div class="acupoints-list" id="e-points">
+                    <div class="acupoint-item" onclick="showPointDetail('e1')" id="e1">
+                        <span class="acupoint-code">ST-1</span>
+                        <span class="acupoint-name">Chengqi (Container of Tears)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e2')" id="e2">
+                        <span class="acupoint-code">ST-2</span>
+                        <span class="acupoint-name">Sibai (Four Whites)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e3')" id="e3">
+                        <span class="acupoint-code">ST-3</span>
+                        <span class="acupoint-name">Juliao (Great Bone Hole)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e4')" id="e4">
+                        <span class="acupoint-code">ST-4</span>
+                        <span class="acupoint-name">Dicang (Earth Granary)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e5')" id="e5">
+                        <span class="acupoint-code">ST-5</span>
+                        <span class="acupoint-name">Daying (Great Welcome)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e6')" id="e6">
+                        <span class="acupoint-code">ST-6</span>
+                        <span class="acupoint-name">Jiache (Jaw Bone)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e7')" id="e7">
+                        <span class="acupoint-code">ST-7</span>
+                        <span class="acupoint-name">Xiaguan (Lower Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e8')" id="e8">
+                        <span class="acupoint-code">ST-8</span>
+                        <span class="acupoint-name">Touwei (Head Support)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e9')" id="e9">
+                        <span class="acupoint-code">ST-9</span>
+                        <span class="acupoint-name">Renying (Man's Welcome)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e10')" id="e10">
+                        <span class="acupoint-code">ST-10</span>
+                        <span class="acupoint-name">Shuitu (Water Prominence)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e11')" id="e11">
+                        <span class="acupoint-code">ST-11</span>
+                        <span class="acupoint-name">Qishe (Qi Abode)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e12')" id="e12">
+                        <span class="acupoint-code">ST-12</span>
+                        <span class="acupoint-name">Quepen (Empty Basin)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e13')" id="e13">
+                        <span class="acupoint-code">ST-13</span>
+                        <span class="acupoint-name">Qihu (Qi Door)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e14')" id="e14">
+                        <span class="acupoint-code">ST-14</span>
+                        <span class="acupoint-name">Kufang (Storehouse)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e15')" id="e15">
+                        <span class="acupoint-code">ST-15</span>
+                        <span class="acupoint-name">Wuyi (Room Screen)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e16')" id="e16">
+                        <span class="acupoint-code">ST-16</span>
+                        <span class="acupoint-name">Yingchuang (Breast Window)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e17')" id="e17">
+                        <span class="acupoint-code">ST-17</span>
+                        <span class="acupoint-name">Ruzhong (Breast Center)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e18')" id="e18">
+                        <span class="acupoint-code">ST-18</span>
+                        <span class="acupoint-name">Rugen (Breast Root)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e19')" id="e19">
+                        <span class="acupoint-code">ST-19</span>
+                        <span class="acupoint-name">Burong (Not Contained)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e20')" id="e20">
+                        <span class="acupoint-code">ST-20</span>
+                        <span class="acupoint-name">Chengman (Supporting Fullness)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e21')" id="e21">
+                        <span class="acupoint-code">ST-21</span>
+                        <span class="acupoint-name">Liangmen (Beam Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e22')" id="e22">
+                        <span class="acupoint-code">ST-22</span>
+                        <span class="acupoint-name">Guanmen (Pass Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e23')" id="e23">
+                        <span class="acupoint-code">ST-23</span>
+                        <span class="acupoint-name">Taiyi (Supreme Unity)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e24')" id="e24">
+                        <span class="acupoint-code">ST-24</span>
+                        <span class="acupoint-name">Huaroumen (Slippery Flesh Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e25')" id="e25">
+                        <span class="acupoint-code">ST-25</span>
+                        <span class="acupoint-name">Tianshu (Heaven's Pivot)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e26')" id="e26">
+                        <span class="acupoint-code">ST-26</span>
+                        <span class="acupoint-name">Wailing (Outer Mound)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e27')" id="e27">
+                        <span class="acupoint-code">ST-27</span>
+                        <span class="acupoint-name">Daju (Great Gigantic)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e28')" id="e28">
+                        <span class="acupoint-code">ST-28</span>
+                        <span class="acupoint-name">Shuidao (Water Passage)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e29')" id="e29">
+                        <span class="acupoint-code">ST-29</span>
+                        <span class="acupoint-name">Guilai (Return)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e30')" id="e30">
+                        <span class="acupoint-code">ST-30</span>
+                        <span class="acupoint-name">Qichong (Qi Rushing)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e31')" id="e31">
+                        <span class="acupoint-code">ST-31</span>
+                        <span class="acupoint-name">Biguan (Thigh Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e32')" id="e32">
+                        <span class="acupoint-code">ST-32</span>
+                        <span class="acupoint-name">Futu (Crouching Rabbit)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e33')" id="e33">
+                        <span class="acupoint-code">ST-33</span>
+                        <span class="acupoint-name">Yinshi (Yin Market)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e34')" id="e34">
+                        <span class="acupoint-code">ST-34</span>
+                        <span class="acupoint-name">Liangqiu (Ridge Mound)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e35')" id="e35">
+                        <span class="acupoint-code">ST-35</span>
+                        <span class="acupoint-name">Dubi (Calf's Nose)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e36')" id="e36">
+                        <span class="acupoint-code">ST-36</span>
+                        <span class="acupoint-name">Zusanli (Leg Three Miles)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e37')" id="e37">
+                        <span class="acupoint-code">ST-37</span>
+                        <span class="acupoint-name">Shangjuxu (Upper Great Void)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e38')" id="e38">
+                        <span class="acupoint-code">ST-38</span>
+                        <span class="acupoint-name">Tiaokou (Ribbon Opening)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e39')" id="e39">
+                        <span class="acupoint-code">ST-39</span>
+                        <span class="acupoint-name">Xiajuxu (Lower Great Void)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e40')" id="e40">
+                        <span class="acupoint-code">ST-40</span>
+                        <span class="acupoint-name">Fenglong (Abundant Bulge)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e41')" id="e41">
+                        <span class="acupoint-code">ST-41</span>
+                        <span class="acupoint-name">Jiexi (Stream Relief)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e42')" id="e42">
+                        <span class="acupoint-code">ST-42</span>
+                        <span class="acupoint-name">Chongyang (Surging Yang)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e43')" id="e43">
+                        <span class="acupoint-code">ST-43</span>
+                        <span class="acupoint-name">Xiangu (Sunken Valley)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e44')" id="e44">
+                        <span class="acupoint-code">ST-44</span>
+                        <span class="acupoint-name">Neiting (Inner Court)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('e45')" id="e45">
+                        <span class="acupoint-code">ST-45</span>
+                        <span class="acupoint-name">Lidui (Severe Mouth)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Heart Meridian -->
+            <div class="meridian-group">
+                <div class="meridian-header" onclick="toggleMeridian(this)" data-meridian="c" id="c">
+                    <div class="meridian-icon" style="background: rgba(239, 68, 68, 0.2); color: #ef4444;">HT</div>
+                    <div class="meridian-info">
+                        <div class="meridian-name">Heart Meridian</div>
+                        <div class="meridian-count">9 points • HT-1 to HT-9</div>
+                    </div>
+                    <i class="fas fa-chevron-down meridian-arrow"></i>
+                </div>
+                <div class="acupoints-list" id="c-points">
+                    <div class="acupoint-item" onclick="showPointDetail('c1')" id="c1">
+                        <span class="acupoint-code">HT-1</span>
+                        <span class="acupoint-name">Jiquan (Supreme Spring)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('c2')" id="c2">
+                        <span class="acupoint-code">HT-2</span>
+                        <span class="acupoint-name">Qingling (Cyan Spirit)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('c3')" id="c3">
+                        <span class="acupoint-code">HT-3</span>
+                        <span class="acupoint-name">Shaohai (Lesser Sea)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('c4')" id="c4">
+                        <span class="acupoint-code">HT-4</span>
+                        <span class="acupoint-name">Lingdao (Spirit Pathway)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('c5')" id="c5">
+                        <span class="acupoint-code">HT-5</span>
+                        <span class="acupoint-name">Tongli (Connecting Li)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('c6')" id="c6">
+                        <span class="acupoint-code">HT-6</span>
+                        <span class="acupoint-name">Yinxi (Yin Cleft)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('c7')" id="c7">
+                        <span class="acupoint-code">HT-7</span>
+                        <span class="acupoint-name">Shenmen (Spirit Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('c8')" id="c8">
+                        <span class="acupoint-code">HT-8</span>
+                        <span class="acupoint-name">Shaofu (Lesser Mansion)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('c9')" id="c9">
+                        <span class="acupoint-code">HT-9</span>
+                        <span class="acupoint-name">Shaochong (Lesser Surge)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Pericardium Meridian -->
+            <div class="meridian-group">
+                <div class="meridian-header" onclick="toggleMeridian(this)" data-meridian="cs" id="cs">
+                    <div class="meridian-icon" style="background: rgba(139, 92, 246, 0.2); color: #8b5cf6;">PC</div>
+                    <div class="meridian-info">
+                        <div class="meridian-name">Pericardium Meridian</div>
+                        <div class="meridian-count">9 points • PC-1 to PC-9</div>
+                    </div>
+                    <i class="fas fa-chevron-down meridian-arrow"></i>
+                </div>
+                <div class="acupoints-list" id="cs-points">
+                    <div class="acupoint-item" onclick="showPointDetail('cs1')" id="cs1">
+                        <span class="acupoint-code">PC-1</span>
+                        <span class="acupoint-name">Tianchi (Celestial Pool)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('cs2')" id="cs2">
+                        <span class="acupoint-code">PC-2</span>
+                        <span class="acupoint-name">Tianquan (Celestial Spring)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('cs3')" id="cs3">
+                        <span class="acupoint-code">PC-3</span>
+                        <span class="acupoint-name">Quze (Crooked Marsh)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('cs4')" id="cs4">
+                        <span class="acupoint-code">PC-4</span>
+                        <span class="acupoint-name">Ximen (Xi-Cleft Gate)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('cs5')" id="cs5">
+                        <span class="acupoint-code">PC-5</span>
+                        <span class="acupoint-name">Jianshi (Intermediate Messenger)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('cs6')" id="cs6">
+                        <span class="acupoint-code">PC-6</span>
+                        <span class="acupoint-name">Neiguan (Inner Pass)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('cs7')" id="cs7">
+                        <span class="acupoint-code">PC-7</span>
+                        <span class="acupoint-name">Daling (Great Mound)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('cs8')" id="cs8">
+                        <span class="acupoint-code">PC-8</span>
+                        <span class="acupoint-name">Laogong (Palace of Toil)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('cs9')" id="cs9">
+                        <span class="acupoint-code">PC-9</span>
+                        <span class="acupoint-name">Zhongchong (Middle Rushing)</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Large Intestine Meridian -->
+            <div class="meridian-group">
+                <div class="meridian-header" onclick="toggleMeridian(this)" data-meridian="ig" id="ig">
+                    <div class="meridian-icon" style="background: rgba(59, 130, 246, 0.2); color: #3b82f6;">LI</div>
+                    <div class="meridian-info">
+                        <div class="meridian-name">Large Intestine Meridian</div>
+                        <div class="meridian-count">20 points • LI-1 to LI-20</div>
+                    </div>
+                    <i class="fas fa-chevron-down meridian-arrow"></i>
+                </div>
+                <div class="acupoints-list" id="ig-points">
+                    <div class="acupoint-item" onclick="showPointDetail('ig1')" id="ig1">
+                        <span class="acupoint-code">LI-1</span>
+                        <span class="acupoint-name">Shangyang (Shang Yang)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig2')" id="ig2">
+                        <span class="acupoint-code">LI-2</span>
+                        <span class="acupoint-name">Erjian (Second Space)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig3')" id="ig3">
+                        <span class="acupoint-code">LI-3</span>
+                        <span class="acupoint-name">Sanjian (Third Space)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig4')" id="ig4">
+                        <span class="acupoint-code">LI-4</span>
+                        <span class="acupoint-name">Hegu (Union Valley)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig5')" id="ig5">
+                        <span class="acupoint-code">LI-5</span>
+                        <span class="acupoint-name">Yangxi (Yang Stream)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig6')" id="ig6">
+                        <span class="acupoint-code">LI-6</span>
+                        <span class="acupoint-name">Pianli (Veering Passage)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig7')" id="ig7">
+                        <span class="acupoint-code">LI-7</span>
+                        <span class="acupoint-name">Wenliu (Warm Flow)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig8')" id="ig8">
+                        <span class="acupoint-code">LI-8</span>
+                        <span class="acupoint-name">Xialian (Lower Ridge)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig9')" id="ig9">
+                        <span class="acupoint-code">LI-9</span>
+                        <span class="acupoint-name">Shanglian (Upper Ridge)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig10')" id="ig10">
+                        <span class="acupoint-code">LI-10</span>
+                        <span class="acupoint-name">Shousanli (Arm Three Miles)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig11')" id="ig11">
+                        <span class="acupoint-code">LI-11</span>
+                        <span class="acupoint-name">Quchi (Pool at the Crook)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig12')" id="ig12">
+                        <span class="acupoint-code">LI-12</span>
+                        <span class="acupoint-name">Zhouliao (Elbow Crevice)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig13')" id="ig13">
+                        <span class="acupoint-code">LI-13</span>
+                        <span class="acupoint-name">Shouwuli (Arm Five Miles)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig14')" id="ig14">
+                        <span class="acupoint-code">LI-14</span>
+                        <span class="acupoint-name">Binao (Upper Arm)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig15')" id="ig15">
+                        <span class="acupoint-code">LI-15</span>
+                        <span class="acupoint-name">Jianyu (Shoulder Bone)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig16')" id="ig16">
+                        <span class="acupoint-code">LI-16</span>
+                        <span class="acupoint-name">Jugu (Great Bone)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig17')" id="ig17">
+                        <span class="acupoint-code">LI-17</span>
+                        <span class="acupoint-name">Tianding (Heavenly Tripod)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig18')" id="ig18">
+                        <span class="acupoint-code">LI-18</span>
+                        <span class="acupoint-name">Futu (Support Eminence)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig19')" id="ig19">
+                        <span class="acupoint-code">LI-19</span>
+                        <span class="acupoint-name">Heliao (Grain Crevice)</span>
+                    </div>
+                    <div class="acupoint-item" onclick="showPointDetail('ig20')" id="ig20">
+                        <span class="acupoint-code">LI-20</span>
+                        <span class="acupoint-name">Yingxiang (Welcome Fragrance)</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Detail Panel -->
+        <div class="detail-panel" id="detailPanel">
+            <div class="detail-header">
+                <button class="back-btn" onclick="closeDetailPanel()">
+                    <i class="fas fa-arrow-left"></i>
+                </button>
+                <div class="detail-title">
+                    <h2 id="detailPointName">CV-4</h2>
+                    <span id="detailPointChinese">Guanyuan (Origin Pass)</span>
+                </div>
+            </div>
+            <div class="detail-content">
+                <div class="detail-image">
+                    <img src="" alt="Point Location" id="detailImage">
+                </div>
+
+                <div class="detail-section">
+                    <h3><i class="fas fa-star"></i> Characteristics</h3>
+                    <div class="detail-card">
+                        <ul id="detailCharacteristics">
+                            <li>Mu point of the Small Intestine</li>
+                            <li>Crossing point with Spleen, Kidney, and Liver channels</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h3><i class="fas fa-bolt"></i> Energetic Functions</h3>
+                    <div class="detail-card">
+                        <ul id="detailFunctions">
+                            <li>General tonic effect and Qi reinforcement</li>
+                            <li>Strengthens and increases Yuan Qi</li>
+                            <li>Strengthens Yang Qi</li>
+                            <li>Nourishes, tonifies, and stabilizes Kidney Qi</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h3><i class="fas fa-map-marker-alt"></i> Location</h3>
+                    <div class="detail-card">
+                        <ul id="detailLocation">
+                            <li>In the pelvic region, on the anterior midline, 3 cun below the center of the umbilicus
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h3><i class="fas fa-syringe"></i> Needling</h3>
+                    <div class="detail-card">
+                        <ul id="detailNeedling">
+                            <li>0.5 to 1 cun perpendicular insertion</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h3><i class="fas fa-exclamation-triangle"></i> Precautions</h3>
+                    <div class="warning-card">
+                        <i class="fas fa-exclamation-circle"></i>
+                        <p id="detailPrecautions">Contraindicated during pregnancy. Be careful of the small intestine
+                            below.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Toggle Button -->
+        <button class="toggle-btn" onclick="toggleSidebar()">
+            <i class="fas fa-chevron-left"></i>
+        </button>
+    </div>
+
+    <!-- 3D Viewer -->
+    <iframe id="viewer" src="acu.html?mode=modern"></iframe>
+
+    <script>
+        // Acupoint Data (English translations)
+        const acupointData = {
+            'vc2': {
+                code: 'CV-2',
+                name: 'Qugu',
+                english: 'Curved Bone',
+                image: 'img/VC/VC2.jpg',
+                characteristics: [
+                    'Crossing point with the Liver channel'
+                ],
+                functions: [
+                    'Tonifies Kidney Qi function and supplements deficiency',
+                    'Harmonizes Bladder Qi',
+                    'Reduces heat; warms Cold',
+                    'Induces urination',
+                    'Regulates menstruation',
+                    'Strengthens Yang Qi',
+                    'Maintains Essence',
+                    'Strengthens the Middle Jiao'
+                ],
+                location: [
+                    'In the pelvic region, on the anterior midline, at the midpoint of the superior border of the pubic symphysis'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Be careful of the bladder below. It is recommended that the patient urinate before treatment.'
+            },
+            'vc3': {
+                code: 'CV-3',
+                name: 'Zhongji',
+                english: 'Central Pole',
+                image: 'img/VC/VC3.jpg',
+                characteristics: [
+                    'Mu point of the Bladder',
+                    'Crossing point with Spleen, Liver, and Kidney channels'
+                ],
+                functions: [
+                    'Strengthens Yuan Qi',
+                    'Tonifies and reinforces Kidney Qi',
+                    'Assists Qi transformation function',
+                    'Promotes dispersion and distribution, reinforces Qi',
+                    'Harmonizes the Lower Jiao',
+                    'Regulates Chong and Ren Mai, harmonizes Uterus Qi; promotes urination',
+                    'Regulates menstruation',
+                    'Harmonizes Bladder Qi and the Water Passages',
+                    'Cools Blood Heat',
+                    'Disperses Damp-Heat'
+                ],
+                location: [
+                    'In the pelvic region, on the anterior midline, 4 cun below the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Contraindicated during pregnancy. Be careful of the bladder and small intestine below. It is recommended that the patient urinate before treatment.'
+            },
+            'vc4': {
+                code: 'CV-4',
+                name: 'Guanyuan',
+                english: 'Origin Pass',
+                image: 'img/VC/VC4.jpg',
+                characteristics: [
+                    'Mu point of the Small Intestine',
+                    'Crossing point with Spleen, Kidney, and Liver channels'
+                ],
+                functions: [
+                    'General tonic effect and Qi reinforcement',
+                    'Strengthens and increases Yuan Qi',
+                    'Strengthens Yang Qi',
+                    'Nourishes, tonifies, and stabilizes Kidney Qi',
+                    'Harmonizes Chong Mai and Ren Mai Qi',
+                    'Harmonizes and warms Uterus Qi',
+                    'Regulates menstruation',
+                    'Strengthens and calms the Mind',
+                    'Harmonizes the Lower Jiao, strengthens the Middle Jiao',
+                    'Restores collapsed Yang Qi',
+                    'Harmonizes the Small Intestine and Water Passages',
+                    'Removes Dampness and reduces Heat'
+                ],
+                location: [
+                    'In the pelvic region, on the anterior midline, 3 cun below the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Contraindicated during pregnancy. Be careful of the small intestine below.'
+            },
+            'vc5': {
+                code: 'CV-5',
+                name: 'Shimen',
+                english: 'Stone Gate',
+                image: 'img/VC/VC5.jpg',
+                characteristics: [
+                    'Mu point of the Triple Burner'
+                ],
+                functions: [
+                    'Tonifies Yang, Yuan Qi, and Kidney function',
+                    'Strengthens Spleen function',
+                    'Harmonizes Lower Jiao Qi',
+                    'Harmonizes and warms Uterus and Prostate Qi',
+                    'Increases Wei Qi and defensive function'
+                ],
+                location: [
+                    'In the pelvic region, on the anterior midline, 2 cun below the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Contraindicated during pregnancy. Be careful of the small intestine below. Bloodletting is contraindicated according to classical texts.'
+            },
+            'vc6': {
+                code: 'CV-6',
+                name: 'Qihai',
+                english: 'Sea of Qi',
+                image: 'img/VC/VC6.jpg',
+                characteristics: [],
+                functions: [
+                    'General tonification point',
+                    'Supplements general Qi deficiency in the body',
+                    'Tonifies Kidney Qi',
+                    'Harmonizes, warms, and reinforces the Lower Jiao, Original Qi, and Ren Mai',
+                    'Harmonizes the Water Passages',
+                    'Induces urination',
+                    'Tonifies Qi, Blood, and Yang Qi',
+                    'Tonifies the Spleen',
+                    'Restores collapsed Yang Qi',
+                    'Disperses Dampness and Damp-Heat',
+                    'Cools Blood Heat',
+                    'Stops seminal emission',
+                    'Affects the Intestines'
+                ],
+                location: [
+                    'In the pelvic region, on the anterior midline, 1.5 cun below the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Contraindicated during pregnancy. Be careful of the small intestine below.'
+            },
+            'vc7': {
+                code: 'CV-7',
+                name: 'Yinjiao',
+                english: 'Yin Intersection',
+                image: 'img/VC/VC7.jpg',
+                characteristics: [
+                    'Crossing point with Chong Mai'
+                ],
+                functions: [
+                    'Tonifies Essential Energy',
+                    'Tonifies Kidney Qi',
+                    'Strengthens the Lower Jiao',
+                    'Disperses Dampness and Damp-Cold',
+                    'Nourishes Yin',
+                    'Reduces fever',
+                    'Reinforces Chong Mai',
+                    'Regulates the uterus and menstruation'
+                ],
+                location: [
+                    'In the pelvic region, on the anterior midline, 1 cun below the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Contraindicated during pregnancy. Be careful of the small intestine below.'
+            },
+            'vc8': {
+                code: 'CV-8',
+                name: 'Shenque',
+                english: 'Spirit Gate Palace',
+                image: 'img/VC/VC8.jpg',
+                characteristics: [],
+                functions: [
+                    'Tonifies Original Qi',
+                    'Tonifies and strengthens Spleen and Stomach Qi',
+                    'Warms and stabilizes body Yang Qi',
+                    'Tonifies Kidney Yang Qi',
+                    'Rescues Yang',
+                    'Regulates Qi flow and Kidney function',
+                    'Reinforces Spleen and Kidney Yang and stops diarrhea',
+                    'Harmonizes the Water Passages',
+                    'Harmonizes the Intestines',
+                    'Relieves prostration',
+                    'Disperses Dampness and Damp-Cold',
+                    'Recovers collapsed Yang and restores consciousness'
+                ],
+                location: [
+                    'In the center of the umbilicus'
+                ],
+                needling: ['Needle insertion is not permitted'],
+                precautions: 'Needle insertion is not permitted, although used by some practitioners.'
+            },
+            'vc9': {
+                code: 'CV-9',
+                name: 'Shuifen',
+                english: 'Water Division',
+                image: 'img/VC/VC9.jpg',
+                characteristics: [],
+                functions: [
+                    'Harmonizes and tonifies Spleen Qi',
+                    'Harmonizes the Water Passages and promotes fluid transformation and circulation',
+                    'Promotes increased urination',
+                    'Disperses Dampness',
+                    'Warms Cold'
+                ],
+                location: [
+                    'In the umbilical region, on the anterior midline, 1 cun above the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Be careful of the small intestine below.'
+            },
+            'vc10': {
+                code: 'CV-10',
+                name: 'Xiawan',
+                english: 'Lower Stomach',
+                image: 'img/VC/VC10.jpg',
+                characteristics: [
+                    'Crossing point with the Spleen channel'
+                ],
+                functions: [
+                    'Tonifies the Spleen',
+                    'Increases Qi circulation and Spleen and Stomach transport functions',
+                    'Disperses Dampness and Damp-Heat',
+                    'Promotes water and Dampness elimination (diuresis)',
+                    'Eliminates undigested food',
+                    'Redirects Stomach Qi downward',
+                    'Controls the lower epigastrium',
+                    'Removes masses'
+                ],
+                location: [
+                    'In the umbilical region, on the anterior midline, 2 cun above the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Be careful of the transverse colon below.'
+            },
+            'vc11': {
+                code: 'CV-11',
+                name: 'Jianli',
+                english: 'Building Interior',
+                image: 'img/VC/VC11.jpg',
+                characteristics: [],
+                functions: [
+                    'Harmonizes and strengthens Spleen Qi',
+                    'Regulates Qi flow',
+                    'Harmonizes, stimulates, and descends Stomach Qi',
+                    'Tonifies and assists Stomach and Intestine transport functions, promoting decomposition, digestion and food absorption, eliminating undigested food',
+                    'Strengthens the Middle Jiao',
+                    'Disperses Dampness and Damp-Heat'
+                ],
+                location: [
+                    'In the epigastric region, on the anterior midline, 3 cun above the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Be careful of the transverse colon below.'
+            },
+            'vc12': {
+                code: 'CV-12',
+                name: 'Zhongwan',
+                english: 'Central Stomach',
+                image: 'img/VC/VC12.jpg',
+                characteristics: [
+                    'Mu point of the Stomach',
+                    'Crossing point with Small Intestine, Triple Burner, and Stomach channels'
+                ],
+                functions: [
+                    'Harmonizes, tonifies, and strengthens Spleen Qi',
+                    'Tonifies, harmonizes, regulates, and promotes Stomach and Middle Jiao Qi',
+                    'Benefits Stomach digestion',
+                    'Warms the Middle Jiao',
+                    'Tonifies Ying Qi',
+                    'Disperses Dampness, Damp-Heat, and Phlegm',
+                    'Controls the mesogastrium'
+                ],
+                location: [
+                    'In the epigastric region, on the anterior midline, 4 cun above the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Be careful of the stomach below.'
+            },
+            'vc13': {
+                code: 'CV-13',
+                name: 'Shangwan',
+                english: 'Upper Stomach',
+                image: 'img/VC/VC13.jpg',
+                characteristics: [
+                    'Crossing point with the Stomach and Small Intestine channels'
+                ],
+                functions: [
+                    'Harmonizes, regulates, and promotes Spleen and Stomach Qi',
+                    'Strengthens the Middle Jiao to remove Dampness and Damp-Heat',
+                    'Calms the Shen and strengthens willpower'
+                ],
+                location: [
+                    'In the epigastric region, on the anterior midline, 5 cun above the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Deep needling may reach the stomach pylorus or liver.'
+            },
+            'vc14': {
+                code: 'CV-14',
+                name: 'Juque',
+                english: 'Great Palace',
+                image: 'img/VC/VC14.jpg',
+                characteristics: [
+                    'Mu point of the Heart'
+                ],
+                functions: [
+                    'Harmonizes Heart Qi and regulates Qi',
+                    'Pacifies the Stomach',
+                    'Redirects rebellious Qi',
+                    'Strengthens Middle Jiao and diaphragm Qi',
+                    'Removes abdominal masses',
+                    'Clears Heart Heat to stop anxiety; Calms the Mind',
+                    'Benefits the diaphragm',
+                    'Disperses Phlegm from the chest and diaphragm'
+                ],
+                location: [
+                    'In the epigastric region, on the anterior midline, 6 cun above the center of the umbilicus'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Deep needling may reach the liver.'
+            },
+            'vc15': {
+                code: 'CV-15',
+                name: 'Jiuwei',
+                english: 'Dove Tail',
+                image: 'img/VC/VC15.jpg',
+                characteristics: [
+                    'Mu point of the Conception Vessel'
+                ],
+                functions: [
+                    'Harmonizes Heart Qi',
+                    'Calms the Mind',
+                    'Benefits Original Qi',
+                    'Redirects Qi and rebellious Qi',
+                    'Harmonizes Middle Jiao Qi',
+                    'Disperses Damp-Heat and Wind',
+                    'Relieves chest oppression to alleviate diaphragm pain'
+                ],
+                location: [
+                    'In the epigastric region, on the anterior midline, 1 cun below the xiphisternal synchondrosis'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Deep needling may reach the liver.'
+            },
+            'vc16': {
+                code: 'CV-16',
+                name: 'Zhongting',
+                english: 'Central Courtyard',
+                image: 'img/VC/VC16.jpg',
+                characteristics: [],
+                functions: [
+                    'Regulates Qi flow to relieve chest oppression',
+                    'Redirects rebellious Stomach Qi downward to stop vomiting'
+                ],
+                location: [
+                    'On the chest, on the anterior midline, at the level of the 5th intercostal space, at the xiphisternal synchondrosis'
+                ],
+                needling: ['0.3 to 0.5 cun transverse insertion'],
+                precautions: 'Deep needling may reach the heart.'
+            },
+            'vc17': {
+                code: 'CV-17',
+                name: 'Danzhong',
+                english: 'Chest Center',
+                image: 'img/VC/VC17.jpg',
+                characteristics: [
+                    'Mu point of the Pericardium',
+                    'Crossing point with Kidney, Spleen, Small Intestine, and Triple Burner channels',
+                    'Upper Sea of Qi point',
+                    'Hui Influential point (master point) of Qi'
+                ],
+                functions: [
+                    'Tonifies, warms Qi and harmonizes its circulation',
+                    'Harmonizes Lung and Upper Jiao Qi',
+                    'Unblocks Qi fullness, clears chest Phlegm, relieving chest fullness and oppression',
+                    'Calms the Heart',
+                    'Redirects rebellious Qi',
+                    'Disperses Phlegm, Damp-Cold, and Damp-Heat',
+                    'Benefits and relieves diaphragm pain',
+                    'Benefits the breasts and promotes lactation',
+                    'Relieves cough and asthma'
+                ],
+                location: [
+                    'On the chest, on the anterior midline, at the level of the 4th intercostal space, at the midpoint between the nipples'
+                ],
+                needling: ['0.3 to 0.5 cun transverse insertion'],
+                precautions: 'Listed as a forbidden point in the Compendium of Acupuncture. Contraindicated for bloodletting.'
+            },
+            'vc18': {
+                code: 'CV-18',
+                name: 'Yutang',
+                english: 'Jade Hall',
+                image: 'img/VC/VC18.jpg',
+                characteristics: [],
+                functions: [
+                    'Regulates Qi flow to relieve asthma',
+                    'Descends Qi to stop vomiting',
+                    'Treatment of lung diseases'
+                ],
+                location: [
+                    'On the chest, on the anterior midline, at the level of the 3rd intercostal space'
+                ],
+                needling: ['0.3 to 0.5 cun transverse insertion'],
+                precautions: 'Deep needling may reach the heart.'
+            },
+            'vc19': {
+                code: 'CV-19',
+                name: 'Zigong',
+                english: 'Purple Palace',
+                image: 'img/VC/VC19.jpg',
+                characteristics: [],
+                functions: [
+                    'Regulates Qi flow to relieve asthma',
+                    'Resolves Phlegm'
+                ],
+                location: [
+                    'On the chest, on the anterior midline, at the level of the 2nd intercostal space'
+                ],
+                needling: ['0.3 to 0.5 cun transverse insertion'],
+                precautions: 'Deep needling may reach the heart.'
+            },
+            'vc20': {
+                code: 'CV-20',
+                name: 'Huagai',
+                english: 'Florid Canopy',
+                image: 'img/VC/VC20.jpg',
+                characteristics: [],
+                functions: [
+                    'Relieves cough and assists Lung dispersion to relieve cough',
+                    'Relieves chest oppression',
+                    'Relieves diaphragm pain'
+                ],
+                location: [
+                    'On the chest, on the anterior midline, at the level of the 1st intercostal space'
+                ],
+                needling: ['0.3 to 0.5 cun transverse insertion'],
+                precautions: 'Deep needling may reach the trachea.'
+            },
+            'vc21': {
+                code: 'CV-21',
+                name: 'Xuanji',
+                english: 'Jade Pivot',
+                image: 'img/VC/VC21.jpg',
+                characteristics: [],
+                functions: [
+                    'Harmonizes chest Qi',
+                    'Harmonizes counterflow Qi',
+                    'Regulates Qi flow to relieve cough and asthma'
+                ],
+                location: [
+                    'On the chest, on the anterior midline, 1 cun below CV-22 (Tiantu)'
+                ],
+                needling: ['0.3 to 0.5 cun descending transverse insertion'],
+                precautions: 'None specific for this point.'
+            },
+            'vc22': {
+                code: 'CV-22',
+                name: 'Tiantu',
+                english: 'Celestial Chimney',
+                image: 'img/VC/VC22.jpg',
+                characteristics: [
+                    'Crossing point with Yin Wei Mai',
+                    'Window of Heaven point'
+                ],
+                functions: [
+                    'Harmonizes, diffuses, and regulates Lung Qi',
+                    'Moistens and cools the throat and clears the voice',
+                    'Redirects rebellious Qi',
+                    'Clears Phlegm stagnation',
+                    'Tonifies and promotes Lung Qi circulation and descends rebellious Qi',
+                    'Removes Dampness',
+                    'Eliminates Heat',
+                    'Stops cough',
+                    'Relieves asthma',
+                    'Benefits the throat',
+                    'Clears the voice'
+                ],
+                location: [
+                    'On the neck, on the anterior midline, in the center of the suprasternal fossa, 0.5 cun cranial to the jugular notch of the sternal manubrium'
+                ],
+                needling: ['0.2 to 0.3 cun perpendicular insertion, then 0.5 to 1 cun between the posterior surface of the sternum and the anterior surface of the trachea'],
+                precautions: 'Deep insertion may reach the trachea. If inserted posteriorly, may reach the aortic arch. If inserted toward the sternum, may perforate or cause pneumothorax.'
+            },
+            'vc23': {
+                code: 'CV-23',
+                name: 'Lianquan',
+                english: 'Ridge Spring',
+                image: 'img/VC/VC23.jpg',
+                characteristics: [
+                    'Crossing point with Yin Wei Mai'
+                ],
+                functions: [
+                    'Regulates Qi flow',
+                    'Disperses Interior Wind',
+                    'Moistens and clears Phlegm stagnation',
+                    'Eliminates Fire and pathogenic Heat',
+                    'Resolves Phlegm',
+                    'Redirects rebellious Qi',
+                    'Regulates the throat',
+                    'Disperses hoarseness',
+                    'Restores tongue function',
+                    'Promotes speech',
+                    'Cools the throat and clears the voice'
+                ],
+                location: [
+                    'On the neck, on the anterior midline, immediately cranial to the superior border of the hyoid bone'
+                ],
+                needling: ['0.5 to 0.8 cun perpendicular insertion; do not retain the needle, stimulate and remove'],
+                precautions: 'None specific for this point.'
+            },
+            'vc24': {
+                code: 'CV-24',
+                name: 'Chengjiang',
+                english: 'Sauce Receptacle',
+                image: 'img/VC/VC24.jpg',
+                characteristics: [
+                    'Crossing point with the Stomach channel and Governing Vessel'
+                ],
+                functions: [
+                    'Increases channel Qi circulation',
+                    'Relaxes tendons, muscles, and joints',
+                    'Disperses Wind and pathogenic Cold',
+                    'Disperses Dampness and Phlegm',
+                    'Reduces fever',
+                    'Clears Fire',
+                    'Calms the Mind',
+                    'Calms pain'
+                ],
+                location: [
+                    'On the face, on the anterior midline, in the depression at the midpoint of the mentolabial sulcus'
+                ],
+                needling: ['0.3 to 0.5 cun oblique insertion'],
+                precautions: 'None specific for this point.'
+            },
+            'e36': {
+                code: 'ST-36',
+                name: 'Zusanli',
+                english: 'Leg Three Miles',
+                image: 'img/E/E36.jpg',
+                characteristics: [
+                    'He-Sea point of the Stomach',
+                    'Earth point',
+                    'Sea of Nourishment point',
+                    'Ma Dan-yang Heavenly Star point'
+                ],
+                functions: [
+                    'Fortifies Spleen and resolves Dampness',
+                    'Supplements Qi and nourishes Blood',
+                    'Supplements Qi and nourishes Yin',
+                    'Regulates the Stomach',
+                    'Regulates Qi and Blood',
+                    'Clears Fire and calms the Spirit',
+                    'Activates the channels and alleviates pain',
+                    'Revives Yang and restores consciousness'
+                ],
+                location: [
+                    'On the anterior aspect of the leg, 3 cun below ST-35, one finger-breadth lateral to the anterior crest of the tibia'
+                ],
+                needling: ['1 to 2 cun perpendicular insertion'],
+                precautions: 'None specific. One of the most commonly used points.'
+            },
+            'ig4': {
+                code: 'LI-4',
+                name: 'Hegu',
+                english: 'Union Valley',
+                image: 'img/IG/IG4.jpg',
+                characteristics: [
+                    'Yuan-Source point',
+                    'Command point of the Face',
+                    'Ma Dan-yang Heavenly Star point'
+                ],
+                functions: [
+                    'Regulates the nutritive and defensive Qi',
+                    'Relieves pain (general anesthetic point)',
+                    'Clears heat',
+                    'Releases the exterior',
+                    'Activates the channel'
+                ],
+                location: [
+                    'On the dorsum of the hand, between the 1st and 2nd metacarpal bones, in the middle of the 2nd metacarpal bone on the radial side'
+                ],
+                needling: ['0.5 to 1 cun perpendicular insertion'],
+                precautions: 'Contraindicated during pregnancy.'
+            },
+            'ig11': {
+                code: 'LI-11',
+                name: 'Quchi',
+                english: 'Pool at the Crook',
+                image: 'img/IG/IG11.jpg',
+                characteristics: [
+                    'He-Sea point',
+                    'Earth point',
+                    'Ma Dan-yang Heavenly Star point',
+                    'Ghost point'
+                ],
+                functions: [
+                    'Clears heat and cools blood',
+                    'Resolves dampness',
+                    'Regulates Qi and Blood',
+                    'Activates the channel and alleviates pain',
+                    'Stop itching'
+                ],
+                location: [
+                    'On the lateral aspect of the elbow, at the midpoint of the line connecting LU-5 and the lateral epicondyle of the humerus'
+                ],
+                needling: ['0.5 to 1.5 cun perpendicular insertion'],
+                precautions: 'None specific.'
+            },
+            'c7': {
+                code: 'HT-7',
+                name: 'Shenmen',
+                english: 'Spirit Gate',
+                image: 'img/C/C7.jpg',
+                characteristics: [
+                    'Shu-Stream point',
+                    'Yuan-Source point',
+                    'Earth point'
+                ],
+                functions: [
+                    'Calms the Spirit (Shen) and regulates the Heart',
+                    'Clears Heart Heat',
+                    'Calms the Mind',
+                    'Treats insomnia, palpitations, and anxiety'
+                ],
+                location: [
+                    'On the wrist crease, on the radial side of the flexor carpi ulnaris tendon'
+                ],
+                needling: ['0.3 to 0.5 cun perpendicular insertion'],
+                precautions: 'Avoid the ulnar artery and nerve.'
+            },
+            'c1': { code: 'HT-1', name: 'Jiquan', english: 'Supreme Spring', image: 'img/C/C1.jpg', characteristics: ['Entry Point'], functions: ['Unbinds the chest', 'Activates the channel'], location: ['Center of the axilla'], needling: ['Perpendicular 0.5-1 cun'], precautions: 'Avoid axillary artery' },
+            'c2': { code: 'HT-2', name: 'Qingling', english: 'Cyan Spirit', image: 'img/C/C2.jpg', characteristics: [], functions: ['Activates channel', 'Alleviates pain'], location: ['3 cun above elbow'], needling: ['Perpendicular 0.5-1 cun'], precautions: 'None' },
+            'c3': { code: 'HT-3', name: 'Shaohai', english: 'Lesser Sea', image: 'img/C/C3.jpg', characteristics: ['He-Sea Point'], functions: ['Calms the Spirit', 'Clears Heat'], location: ['Midpoint between medial epicondyle and elbow crease'], needling: ['Perpendicular 0.5-1 cun'], precautions: 'None' },
+            'c4': { code: 'HT-4', name: 'Lingdao', english: 'Spirit Pathway', image: 'img/C/C4.jpg', characteristics: ['Jing-River Point'], functions: ['Calms Spirit', 'Benefits voice'], location: ['1.5 cun above wrist crease'], needling: ['Perpendicular 0.3-0.5 cun'], precautions: 'Ulnar artery/nerve' },
+            'c5': { code: 'HT-5', name: 'Tongli', english: 'Connecting Li', image: 'img/C/C5.jpg', characteristics: ['Luo Point'], functions: ['Calms Spirit', 'Regulates Heart rhythm'], location: ['1 cun above wrist crease'], needling: ['Perpendicular 0.3-0.5 cun'], precautions: 'Ulnar artery/nerve' },
+            'c6': { code: 'HT-6', name: 'Yinxi', english: 'Yin Cleft', image: 'img/C/C6.jpg', characteristics: ['Xi-Cleft Point'], functions: ['Regulates Heart Blood', 'Calms Spirit'], location: ['0.5 cun above wrist crease'], needling: ['Perpendicular 0.3-0.5 cun'], precautions: 'Ulnar artery/nerve' },
+            'c8': { code: 'HT-8', name: 'Shaofu', english: 'Lesser Mansion', image: 'img/C/C8.jpg', characteristics: ['Ying-Spring Point'], functions: ['Clears Heart Fire', 'Calms Spirit'], location: ['Palm, between 4th and 5th metacarpal bones'], needling: ['Perpendicular 0.3-0.5 cun'], precautions: 'Painful point' },
+            'c9': { code: 'HT-9', name: 'Shaochong', english: 'Lesser Surge', image: 'img/C/C9.jpg', characteristics: ['Jing-Well Point'], functions: ['Revives consciousness', 'Clears Heat'], location: ['Radial side of little finger nail'], needling: ['Perpendicular 0.1 cun or prick to bleed'], precautions: 'None' },
+
+            'cs1': { code: 'PC-1', name: 'Tianchi', english: 'Celestial Pool', image: 'img/CS/CS1.jpg', characteristics: ['Window of Heaven'], functions: ['Unbinds chest', 'Regulates Qi'], location: ['1 cun lateral to nipple'], needling: ['Oblique 0.2-0.4 cun'], precautions: 'Risk of pneumothorax' },
+            'cs2': { code: 'PC-2', name: 'Tianquan', english: 'Celestial Spring', image: 'img/CS/CS2.jpg', characteristics: [], functions: ['Unbinds chest', 'Invigorates blood'], location: ['2 cun below axillary fold'], needling: ['Perpendicular 0.5-1 cun'], precautions: 'None' },
+            'cs3': { code: 'PC-3', name: 'Quze', english: 'Crooked Marsh', image: 'img/CS/CS3.jpg', characteristics: ['He-Sea Point'], functions: ['Clears heat', 'Harmonizes Stomach'], location: ['Elbow crease, ulnar side of biceps tendon'], needling: ['Perpendicular 0.5-1 cun'], precautions: 'Brachial artery/vein' },
+            'cs4': { code: 'PC-4', name: 'Ximen', english: 'Xi-Cleft Gate', image: 'img/CS/CS4.jpg', characteristics: ['Xi-Cleft Point'], functions: ['Invigorates blood', 'Calms Spirit'], location: ['5 cun above wrist crease'], needling: ['Perpendicular 0.5-1 cun'], precautions: 'Median nerve' },
+            'cs5': { code: 'PC-5', name: 'Jianshi', english: 'Intermediate Messenger', image: 'img/CS/CS5.jpg', characteristics: ['Jing-River Point'], functions: ['Transforms phlegm', 'Calms Spirit'], location: ['3 cun above wrist crease'], needling: ['Perpendicular 0.5-1 cun'], precautions: 'Median nerve' },
+            'cs6': { code: 'PC-6', name: 'Neiguan', english: 'Inner Pass', image: 'img/CS/CS6.jpg', characteristics: ['Luo Point', 'Master Point of Yin Wei'], functions: ['Unbinds chest', 'Regulates Heart', 'Calms Spirit', 'Stops nausea'], location: ['2 cun above wrist crease'], needling: ['Perpendicular 0.5-1 cun'], precautions: 'Median nerve' },
+            'cs7': {
+                code: 'PC-7',
+                name: 'Daling',
+                english: 'Great Mound',
+                image: 'img/CS/CS7.jpg',
+                characteristics: [
+                    'Shu-Stream point',
+                    'Yuan-Source point',
+                    'Earth point',
+                    'Ghost point'
+                ],
+                functions: [
+                    'Clears Heart Fire and calms the Spirit',
+                    'Harmonizes the Stomach and intestines',
+                    'Unbinds the chest',
+                    'Clears nutritive level heat'
+                ],
+                location: [
+                    'On the wrist crease, between the tendons of palmaris longus and flexor carpi radialis'
+                ],
+                needling: ['0.3 to 0.5 cun perpendicular insertion'],
+                precautions: 'Avoid the median nerve.'
+            },
+            'cs8': { code: 'PC-8', name: 'Laogong', english: 'Palace of Toil', image: 'img/CS/CS8.jpg', characteristics: ['Ying-Spring Point'], functions: ['Clears Heart Fire', 'Calms Spirit'], location: ['Center of palm, between 2nd and 3rd metacarpal bones'], needling: ['Perpendicular 0.3-0.5 cun'], precautions: 'None' },
+            'cs9': { code: 'PC-9', name: 'Zhongchong', english: 'Middle Rushing', image: 'img/CS/CS9.jpg', characteristics: ['Jing-Well Point'], functions: ['Clears Heat', 'Revives consciousness'], location: ['Center of tip of middle finger'], needling: ['Perpendicular 0.1 cun or prick to bleed'], precautions: 'Painful' }
+        };
+
+        // Toggle Sidebar
+        function toggleSidebar() {
+            document.getElementById('sidebar').classList.toggle('collapsed');
+        }
+
+        // Toggle Meridian
+        function toggleMeridian(header) {
+            const wasActive = header.classList.contains('active');
+
+            // Close all
+            document.querySelectorAll('.meridian-header').forEach(h => {
+                h.classList.remove('active');
+            });
+            document.querySelectorAll('.acupoints-list').forEach(list => {
+                list.classList.remove('open');
+            });
+
+            // Open clicked if it wasn't active
+            if (!wasActive) {
+                header.classList.add('active');
+                const meridian = header.dataset.meridian;
+                document.getElementById(meridian + '-points').classList.add('open');
+            }
+        }
+
+        // Show Point Detail
+        function showPointDetail(pointId) {
+            const data = acupointData[pointId];
+            if (!data) {
+                // Navigate to point in 3D viewer
+                const viewer = document.getElementById('viewer');
+                viewer.contentWindow.postMessage({ type: 'navigateToPoint', pointId: pointId }, '*');
+                return;
+            }
+
+            // Update detail panel
+            document.getElementById('detailPointName').textContent = data.code;
+            document.getElementById('detailPointChinese').textContent = `${data.name} (${data.english})`;
+            document.getElementById('detailImage').src = data.image;
+
+            // Characteristics
+            const charList = document.getElementById('detailCharacteristics');
+            charList.innerHTML = data.characteristics.length > 0
+                ? data.characteristics.map(c => `<li>${c}</li>`).join('')
+                : '<li>No specific characteristics noted</li>';
+
+            // Functions
+            document.getElementById('detailFunctions').innerHTML =
+                data.functions.map(f => `<li>${f}</li>`).join('');
+
+            // Location
+            document.getElementById('detailLocation').innerHTML =
+                data.location.map(l => `<li>${l}</li>`).join('');
+
+            // Needling
+            document.getElementById('detailNeedling').innerHTML =
+                data.needling.map(n => `<li>${n}</li>`).join('');
+
+            // Precautions
+            document.getElementById('detailPrecautions').textContent = data.precautions;
+
+            // Show panel
+            document.getElementById('detailPanel').classList.add('open');
+
+            // Highlight selected point
+            document.querySelectorAll('.acupoint-item').forEach(item => {
+                item.classList.remove('selected');
+            });
+            document.querySelector(`[data-point="${pointId}"]`)?.classList.add('selected');
+
+            // Navigate in 3D viewer
+            const viewer = document.getElementById('viewer');
+            viewer.contentWindow.postMessage({ type: 'navigateToPoint', pointId: pointId }, '*');
+        }
+
+        // Close Detail Panel
+        function closeDetailPanel() {
+            document.getElementById('detailPanel').classList.remove('open');
+        }
+
+        // Search functionality
+        document.getElementById('searchInput').addEventListener('input', function (e) {
+            const query = e.target.value.toLowerCase();
+
+            document.querySelectorAll('.acupoint-item').forEach(item => {
+                const text = item.textContent.toLowerCase();
+                item.style.display = text.includes(query) ? 'flex' : 'none';
+            });
+
+            // Open all meridians when searching
+            if (query) {
+                document.querySelectorAll('.acupoints-list').forEach(list => {
+                    list.classList.add('open');
+                });
+                document.querySelectorAll('.meridian-header').forEach(h => {
+                    h.classList.add('active');
+                });
+            }
+        });
+    </script>
+</body>
+
+</html>

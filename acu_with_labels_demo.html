@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>ACU Master - With Labels Example</title>
+    <meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
+    <style>
+        body {
+            font-family: Monospace;
+            background-color: #000;
+            color: #fff;
+            margin: 0px;
+            overflow: hidden;
+        }
+
+        #instructions {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.7);
+            padding: 15px;
+            border-radius: 5px;
+            font-size: 14px;
+            max-width: 300px;
+            z-index: 100;
+        }
+
+        #instructions h3 {
+            margin-top: 0;
+            color: #4CAF50;
+        }
+
+        #toggleLabels {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            cursor: pointer;
+            border-radius: 5px;
+            font-size: 14px;
+            margin-top: 10px;
+        }
+
+        #toggleLabels:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+
+<body>
+    <div id="instructions">
+        <h3>🎯 ACU Master - 3D Labels</h3>
+        <p><strong>Controls:</strong></p>
+        <ul style="padding-left: 20px;">
+            <li>Left Mouse: Rotate camera</li>
+            <li>Right Mouse: Pan</li>
+            <li>Scroll: Zoom in/out</li>
+            <li>Click sphere: Focus on point</li>
+        </ul>
+        <button id="toggleLabels" onclick="toggleLabels()">Hide Labels</button>
+        <p style="font-size: 12px; margin-top: 10px;">
+            Labels show acupoint names<br>
+            <span style="color: #a742f4;">■</span> VC (Purple)<br>
+            <span style="color: #f4e842;">■</span> P (Yellow)<br>
+            <span style="color: #006aff;">■</span> E (Blue)
+        </p>
+    </div>
+
+    <script src="three/build/three.js"></script>
+    <script src="three/loaders/OBJLoader.js"></script>
+    <script src="three/controls/OrbitControls.js"></script>
+    <script src="js/textLabels.js"></script>
+
+    <script>
+        var container;
+        var camera, scene, raycaster, renderer, controls;
+        var mouse = new THREE.Vector2(), INTERSECTED;
+        var labels = [];  // Array to store all label sprites
+        var labelsVisible = true;
+
+        init();
+        animate();
+
+        function init() {
+            container = document.createElement('div');
+            document.body.appendChild(container);
+
+            camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.5, 2000);
+            camera.position.z = 250;
+
+            controls = new THREE.OrbitControls(camera);
+            controls.damping = 0.2;
+            controls.addEventListener('change', render);
+
+            scene = new THREE.Scene();
+
+            var ambient = new THREE.AmbientLight(0x404040);
+            scene.add(ambient);
+
+            var directionalLight = new THREE.DirectionalLight(0xffeedd);
+            directionalLight.position.set(0, 0, 1);
+            scene.add(directionalLight);
+
+            var directionalLight2 = new THREE.DirectionalLight(0xffeedd);
+            directionalLight2.position.set(0, 0, -1);
+            scene.add(directionalLight2);
+
+            var geometry = new THREE.SphereGeometry(0.3, 32, 32);
+
+            // ===== VASO CONCEPÇÃO (VC) - PURPLE =====
+            var vcPoints = [
+                { name: 'vc2', x: 0.05, y: -6, z: 6.4 },
+                { name: 'vc3', x: 0.05, y: -2.9, z: 7.1 },
+                { name: 'vc4', x: 0.05, y: 0.2, z: 7.17 },
+                { name: 'vc5', x: 0.05, y: 3.3, z: 7.25 },
+                { name: 'vc6', x: 0.05, y: 6.4, z: 7.3 },
+                { name: 'vc7', x: 0.05, y: 9.5, z: 7.2 },
+                { name: 'vc8', x: 0.05, y: 12.7, z: 6.1 },
+                { name: 'vc9', x: 0.05, y: 15.9, z: 6.1 },
+                { name: 'vc10', x: 0.05, y: 18.4, z: 6.38 },
+                { name: 'vc11', x: 0.05, y: 20.9, z: 6.38 },
+                { name: 'vc12', x: 0.05, y: 23.4, z: 6.58 },
+                { name: 'vc13', x: 0.05, y: 25.9, z: 6.6 },
+                { name: 'vc14', x: 0.05, y: 28.4, z: 5.95 },
+                { name: 'vc15', x: 0.05, y: 30.9, z: 5.06 }
+            ];
+
+            vcPoints.forEach(function (pt) {
+                var object = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: 0xa742f4 }));
+                object.name = pt.name;
+                object.position.set(pt.x, pt.y, pt.z);
+                scene.add(object);
+
+                // Add label with purple color
+                var label = addTextLabel(pt.name.toUpperCase(), object.position, { r: 167, g: 66, b: 244 });
+                labels.push(label);
+            });
+
+            // ===== PULMÃO (P) - YELLOW =====
+            var pPoints = [
+                { name: 'p1', x: -13.27, y: 46, z: -1.1 },
+                { name: 'p2', x: -11.27, y: 48.6, z: -3.4 },
+                { name: 'p3', x: -22.97, y: 32.4, z: -4.7 },
+                { name: 'p4', x: -23.57, y: 28.7, z: -5 },
+                { name: 'p5', x: -24.17, y: 15.7, z: -4.6 },
+                { name: 'p6', x: -25.77, y: 7.5, z: -2.7 },
+                { name: 'p7', x: -26.97, y: -1.5, z: -1.5 },
+                { name: 'p8', x: -26.27, y: -3.5, z: -0.5 },
+                { name: 'p9', x: -27.37, y: -5.5, z: -0.3 },
+                { name: 'p10', x: -27.67, y: -7.7, z: 2.1 },
+                { name: 'p11', x: -30.57, y: -13.2, z: 6 }
+            ];
+
+            pPoints.forEach(function (pt) {
+                var object = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: 0xf4e842 }));
+                object.name = pt.name;
+                object.position.set(pt.x, pt.y, pt.z);
+                scene.add(object);
+
+                // Add label with yellow color
+                var label = addTextLabel(pt.name.toUpperCase(), object.position, { r: 244, g: 232, b: 66 });
+                labels.push(label);
+            });
+
+            // ===== ESTÔMAGO (E) - BLUE =====
+            var ePoints = [
+                { name: 'e1', x: -2.97, y: 66.7, z: 3 },
+                { name: 'e2', x: -2.97, y: 66, z: 3.2 },
+                { name: 'e3', x: -2.87, y: 63.7, z: 3.8 },
+                { name: 'e12', x: -6.67, y: 48.6, z: -2.2 },
+                { name: 'e19', x: -3.17, y: 25.7, z: 6.6 },
+                { name: 'e25', x: -3.17, y: 7.38, z: 7 },
+                { name: 'e30', x: -3.17, y: -7.88, z: 4.6 }
+            ];
+
+            ePoints.forEach(function (pt) {
+                var object = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ color: 0x006aff }));
+                object.name = pt.name;
+                object.position.set(pt.x, pt.y, pt.z);
+                scene.add(object);
+
+                // Add label with blue color
+                var label = addTextLabel(pt.name.toUpperCase(), object.position, { r: 0, g: 106, b: 255 });
+                labels.push(label);
+            });
+
+            // Load 3D model
+            var manager = new THREE.LoadingManager();
+            var texture = new THREE.Texture();
+
+            var loader = new THREE.ImageLoader(manager);
+            loader.load('three/textura/UV_Grid_Sm.jpg', function (image) {
+                texture.image = image;
+                texture.needsUpdate = true;
+            });
+
+            var objLoader = new THREE.OBJLoader(manager);
+            objLoader.load('three/modelo/corpo.obj', function (object) {
+                object.traverse(function (child) {
+                    if (child instanceof THREE.Mesh) {
+                        child.material.map = texture;
+                    }
+                });
+                object.position.y = -95;
+                scene.add(object);
+            });
+
+            raycaster = new THREE.Raycaster();
+            renderer = new THREE.WebGLRenderer();
+            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            container.appendChild(renderer.domElement);
+
+            document.addEventListener('mousemove', onDocumentMouseMove, false);
+            document.addEventListener('mousedown', onDocumentMouseDown, false);
+            window.addEventListener('resize', onWindowResize, false);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function onDocumentMouseMove(event) {
+            event.preventDefault();
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+        }
+
+        function onDocumentMouseDown(event) {
+            event.preventDefault();
+            raycaster.setFromCamera(mouse, camera);
+            var intersects = raycaster.intersectObjects(scene.children);
+
+            if (intersects.length > 0) {
+                if (INTERSECTED != intersects[0].object) {
+                    INTERSECTED = intersects[0].object;
+                    if (INTERSECTED.name) {
+                        console.log('Clicked:', INTERSECTED.name.toUpperCase());
+                        console.log('Position:', INTERSECTED.position);
+                    }
+                }
+            }
+        }
+
+        function toggleLabels() {
+            labelsVisible = !labelsVisible;
+            labels.forEach(function (label) {
+                label.visible = labelsVisible;
+            });
+            document.getElementById('toggleLabels').textContent = labelsVisible ? 'Hide Labels' : 'Show Labels';
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            render();
+        }
+
+        function render() {
+            renderer.render(scene, camera);
+        }
+    </script>
+</body>
+
+</html>
